@@ -302,6 +302,311 @@ body {
   gap: 16px;
 }
 
+.gpu-section {
+  margin-bottom: 20px;
+}
+
+.gpu-panel {
+  background: var(--bg-secondary);
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.gpu-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.gpu-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-secondary);
+}
+
+.gpu-status-dot.active {
+  background: var(--success-color);
+  animation: pulse 2s infinite;
+}
+
+.gpu-status-dot.warning {
+  background: var(--warning-color);
+  animation: pulse 1s infinite;
+}
+
+.gpu-status-dot.error {
+  background: var(--danger-color);
+  animation: pulse 0.5s infinite;
+}
+
+.gpu-content {
+  padding: 0 20px 20px;
+}
+
+.gpu-charts-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.gpu-chart-card {
+  background: var(--bg-card);
+  border-radius: 8px;
+  padding: 16px;
+  border: 1px solid var(--border-color);
+}
+
+.gpu-chart-card .chart-header {
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.gpu-chart-card .chart-header h4 {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.gpu-chart-container {
+  height: 200px;
+}
+
+.gpu-trend-select {
+  padding: 4px 10px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.gpu-cards-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+}
+
+.gpu-detail-card {
+  background: var(--bg-card);
+  border-radius: 10px;
+  padding: 18px;
+  border: 1px solid var(--border-color);
+  position: relative;
+  overflow: hidden;
+}
+
+.gpu-detail-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #06b6d4, #8b5cf6);
+}
+
+.gpu-detail-card.nvidia::before {
+  background: linear-gradient(90deg, #76b900, #228b22);
+}
+
+.gpu-detail-card.amd::before {
+  background: linear-gradient(90deg, #ed1c24, #ff6347);
+}
+
+.gpu-detail-card.intel::before {
+  background: linear-gradient(90deg, #0071c5, #00a4ef);
+}
+
+.gpu-detail-card.apple::before {
+  background: linear-gradient(90deg, #555555, #a2aaad);
+}
+
+.gpu-detail-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.gpu-vendor-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 8px;
+  background: var(--bg-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  flex-shrink: 0;
+}
+
+.gpu-detail-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.gpu-detail-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gpu-detail-sub {
+  font-size: 11px;
+  color: var(--text-secondary);
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.gpu-metrics-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.gpu-metric {
+  background: var(--bg-secondary);
+  border-radius: 6px;
+  padding: 10px 12px;
+}
+
+.gpu-metric-label {
+  font-size: 10px;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  margin-bottom: 4px;
+  letter-spacing: 0.5px;
+}
+
+.gpu-metric-value {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.gpu-metric-unit {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  margin-left: 2px;
+}
+
+.gpu-metric-bar {
+  margin-top: 6px;
+  height: 4px;
+  background: rgba(71, 85, 105, 0.5);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.gpu-metric-bar-fill {
+  height: 100%;
+  border-radius: 2px;
+  transition: width 0.4s ease;
+}
+
+.gpu-core-bar .gpu-metric-bar-fill { background: linear-gradient(90deg, #8b5cf6, #06b6d4); }
+.gpu-mem-bar .gpu-metric-bar-fill { background: linear-gradient(90deg, #10b981, #059669); }
+.gpu-temp-bar .gpu-metric-bar-fill { background: linear-gradient(90deg, #f59e0b, #ef4444); }
+.gpu-fan-bar .gpu-metric-bar-fill { background: linear-gradient(90deg, #3b82f6, #6366f1); }
+
+.gpu-metric-value.high { color: var(--warning-color); }
+.gpu-metric-value.critical { color: var(--danger-color); }
+
+.gpu-unavailable {
+  padding: 48px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.gpu-unavailable-icon {
+  font-size: 48px;
+  margin-bottom: 8px;
+  opacity: 0.6;
+}
+
+.gpu-unavailable-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.gpu-unavailable-message {
+  font-size: 13px;
+  color: var(--text-secondary);
+  max-width: 480px;
+}
+
+.gpu-unavailable-tips {
+  margin-top: 12px;
+  padding: 16px 20px;
+  background: var(--bg-card);
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  max-width: 520px;
+  text-align: left;
+}
+
+.tip-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 8px;
+}
+
+.gpu-unavailable-tips ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.gpu-unavailable-tips li {
+  font-size: 12px;
+  color: var(--text-secondary);
+  padding: 3px 0 3px 16px;
+  position: relative;
+}
+
+.gpu-unavailable-tips li::before {
+  content: '•';
+  position: absolute;
+  left: 4px;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 1200px) {
+  .gpu-charts-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .gpu-cards-row {
+    grid-template-columns: 1fr;
+  }
+  .gpu-metrics-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .processes-panel,
 .alerts-panel {
   background: var(--bg-secondary);

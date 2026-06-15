@@ -2,6 +2,7 @@ const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const si = require('systeminformation');
 const path = require('path');
 const LogManager = require('./log-manager');
+const GPUMonitor = require('./gpu-monitor');
 
 let mainWindow;
 let monitoringInterval = null;
@@ -9,7 +10,10 @@ let alertThresholds = {
   cpu: 80,
   memory: 80,
   disk: 90,
-  network: 100
+  network: 100,
+  gpuUsage: 90,
+  gpuMemory: 90,
+  gpuTemperature: 85
 };
 let alertHistory = [];
 let maxHistoryPoints = 60;
@@ -18,6 +22,7 @@ let splitStrategy = 'daily';
 let maxFileSize = 50 * 1024 * 1024;
 
 let logManager = null;
+let gpuMonitor = null;
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -38,7 +43,13 @@ function createWindow() {
   });
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
+  gpuMonitor = new GPUMonitor();
+  try {
+    await gpuMonitor.init();
+  } catch (err) {
+    console.warn('GPU监控初始化失败:', err.message);
+  }
   createWindow();
   startMonitoring();
 
@@ -87,12 +98,16 @@ function stopMonitoring() {
 }
 
 async function collectSystemData() {
-  const [cpu, mem, fsSize, networkStats, processes] = await Promise.all([
+  const [cpu, mem, fsSize, networkStats, processes, gpuData] = await Promise.all([
     si.currentLoad(),
     si.mem(),
     si.fsSize(),
     si.networkStats(),
-    si.processes()
+    si.processes(),
+    gpuMonitor ? gpuMonitor.getGPUInfo().catch(err => {
+      console.warn('GPU数据采集异常:', err.message);
+      return { available: false, message: 'GPU数据采集失败', gpus: [] };
+    }) : Promise.resolve({ available: false, message: 'GPU监控未初始化', gpus: [] })
   ]);
 
   const cpuUsage = cpu.currentLoad;
@@ -150,6 +165,7 @@ async function collectSystemData() {
       upMB: parseFloat((networkUp / 1024 / 1024).toFixed(2)),
       downMB: parseFloat((networkDown / 1024 / 1024).toFixed(2))
     },
+    gpu: gpuData || { available: false, message: 'GPU数据采集失败', gpus: [] },
     topProcesses
   };
 }
@@ -187,6 +203,48 @@ function checkAlerts(data) {
       value: data.disk.usage,
       threshold: alertThresholds.disk,
       timestamp: data.timestamp
+    });
+  }
+
+  if (data.gpu && data.gpu.available && data.gpu.gpus) {
+    data.gpu.gpus.forEach(gpu => {
+      const gpuName = gpu.name || `GPU#${gpu.id}`;
+      
+      if (gpu.coreUsage !== null && gpu.coreUsage >= alertThresholds.gpuUsage) {
+        alerts.push({
+          type: 'gpu',
+          gpuId: gpu.id,
+          level: gpu.coreUsage >= 97 ? 'critical' : 'warning',
+          message: `${gpuName} 核心使用率过高: ${gpu.coreUsage}%`,
+          value: gpu.coreUsage,
+          threshold: alertThresholds.gpuUsage,
+          timestamp: data.timestamp
+        });
+      }
+      
+      if (gpu.memoryUsage !== null && gpu.memoryUsage >= alertThresholds.gpuMemory) {
+        alerts.push({
+          type: 'gpu-memory',
+          gpuId: gpu.id,
+          level: gpu.memoryUsage >= 97 ? 'critical' : 'warning',
+          message: `${gpuName} 显存使用率过高: ${gpu.memoryUsage}%`,
+          value: gpu.memoryUsage,
+          threshold: alertThresholds.gpuMemory,
+          timestamp: data.timestamp
+        });
+      }
+      
+      if (gpu.temperature !== null && gpu.temperature >= alertThresholds.gpuTemperature) {
+        alerts.push({
+          type: 'gpu-temperature',
+          gpuId: gpu.id,
+          level: gpu.temperature >= 95 ? 'critical' : 'warning',
+          message: `${gpuName} 温度过高: ${gpu.temperature}°C`,
+          value: gpu.temperature,
+          threshold: alertThresholds.gpuTemperature,
+          timestamp: data.timestamp
+        });
+      }
     });
   }
   

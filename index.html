@@ -110,6 +110,59 @@
           </div>
         </section>
 
+        <section class="gpu-section" id="gpuSection">
+          <div class="gpu-panel">
+            <div class="panel-header">
+              <h3>🎮 GPU 硬件监控</h3>
+              <div class="gpu-status" id="gpuStatus">
+                <span class="status-dot gpu-status-dot" id="gpuStatusDot"></span>
+                <span id="gpuStatusText">检测中...</span>
+              </div>
+            </div>
+            <div class="gpu-content" id="gpuContent" style="display: none;">
+              <div class="gpu-charts-row">
+                <div class="gpu-chart-card">
+                  <div class="chart-header">
+                    <h4>当前状态对比（柱状图）</h4>
+                  </div>
+                  <div class="chart-container gpu-chart-container">
+                    <canvas id="gpuBarChart"></canvas>
+                  </div>
+                </div>
+                <div class="gpu-chart-card">
+                  <div class="chart-header">
+                    <h4>历史趋势（折线图）</h4>
+                    <select id="gpuTrendSelect" class="gpu-trend-select">
+                      <option value="coreUsage">核心使用率</option>
+                      <option value="memoryUsage">显存使用率</option>
+                      <option value="temperature">温度</option>
+                    </select>
+                  </div>
+                  <div class="chart-container gpu-chart-container">
+                    <canvas id="gpuLineChart"></canvas>
+                  </div>
+                </div>
+              </div>
+              <div class="gpu-cards-row" id="gpuCardsRow">
+              </div>
+            </div>
+            <div class="gpu-unavailable" id="gpuUnavailable" style="display: none;">
+              <div class="gpu-unavailable-icon">⚠️</div>
+              <div class="gpu-unavailable-title">GPU 监控不可用</div>
+              <div class="gpu-unavailable-message" id="gpuUnavailableMessage"></div>
+              <div class="gpu-unavailable-tips">
+                <div class="tip-title">可能的原因：</div>
+                <ul>
+                  <li>未安装显卡驱动</li>
+                  <li>系统权限不足（尝试以管理员/root运行）</li>
+                  <li>当前环境为虚拟机或无GPU</li>
+                  <li>需安装 NVIDIA/AMD 官方工具包（nvidia-smi / rocm-smi）</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <section class="bottom-section">
           <div class="processes-panel">
             <div class="panel-header">
@@ -230,6 +283,21 @@
               <label>磁盘告警阈值 (%)</label>
               <input type="range" id="diskThreshold" min="10" max="100" value="90">
               <span class="threshold-value" id="diskThresholdValue">90%</span>
+            </div>
+            <div class="setting-item">
+              <label>GPU 核心使用率告警阈值 (%)</label>
+              <input type="range" id="gpuUsageThreshold" min="10" max="100" value="90">
+              <span class="threshold-value" id="gpuUsageThresholdValue">90%</span>
+            </div>
+            <div class="setting-item">
+              <label>GPU 显存使用率告警阈值 (%)</label>
+              <input type="range" id="gpuMemoryThreshold" min="10" max="100" value="90">
+              <span class="threshold-value" id="gpuMemoryThresholdValue">90%</span>
+            </div>
+            <div class="setting-item">
+              <label>GPU 温度告警阈值 (°C)</label>
+              <input type="range" id="gpuTemperatureThreshold" min="40" max="110" value="85">
+              <span class="threshold-value" id="gpuTemperatureThresholdValue">85°C</span>
             </div>
           </div>
           

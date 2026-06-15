@@ -3,6 +3,8 @@ const { ipcRenderer } = require('electron');
 let cpuMemoryChart;
 let networkChart;
 let historyChart;
+let gpuBarChart;
+let gpuLineChart;
 let cpuData = [];
 let memoryData = [];
 let networkUpData = [];
@@ -17,6 +19,19 @@ let historyOffset = 0;
 let historyHasMore = false;
 let historyTotal = 0;
 let currentFiles = [];
+
+let gpuHistoryLabels = [];
+let gpuHistoryData = {};
+let gpuMaxHistoryPoints = 30;
+let gpuCurrentTrendMetric = 'coreUsage';
+let gpuColorPalette = [
+  { bar: '#8b5cf6', line: '#a78bfa', bg: 'rgba(139, 92, 246, 0.1)' },
+  { bar: '#06b6d4', line: '#22d3ee', bg: 'rgba(6, 182, 212, 0.1)' },
+  { bar: '#f59e0b', line: '#fbbf24', bg: 'rgba(245, 158, 11, 0.1)' },
+  { bar: '#10b981', line: '#34d399', bg: 'rgba(16, 185, 129, 0.1)' },
+  { bar: '#ef4444', line: '#f87171', bg: 'rgba(239, 68, 68, 0.1)' },
+  { bar: '#ec4899', line: '#f472b6', bg: 'rgba(236, 72, 153, 0.1)' }
+];
 
 document.addEventListener('DOMContentLoaded', () => {
   initCharts();
@@ -203,6 +218,146 @@ function initCharts() {
       }
     }
   });
+
+  initGPUCharts(chartOptions);
+}
+
+function initGPUCharts(chartOptions) {
+  const gpuBarCtx = document.getElementById('gpuBarChart').getContext('2d');
+  gpuBarChart = new Chart(gpuBarCtx, {
+    type: 'bar',
+    data: {
+      labels: [],
+      datasets: [
+        {
+          label: '核心使用率 (%)',
+          data: [],
+          backgroundColor: [],
+          borderColor: [],
+          borderWidth: 1,
+          borderRadius: 4,
+          yAxisID: 'y'
+        },
+        {
+          label: '显存使用率 (%)',
+          data: [],
+          backgroundColor: [],
+          borderColor: [],
+          borderWidth: 1,
+          borderRadius: 4,
+          yAxisID: 'y'
+        }
+      ]
+    },
+    options: {
+      ...chartOptions,
+      indexAxis: 'y',
+      maintainAspectRatio: false,
+      responsive: true,
+      plugins: {
+        ...chartOptions.plugins,
+        legend: {
+          ...chartOptions.plugins.legend,
+          display: true,
+          position: 'bottom'
+        },
+        tooltip: {
+          callbacks: {
+            label: function(context) {
+              let label = context.dataset.label || '';
+              if (label) label += ': ';
+              if (context.parsed.x !== null && context.parsed.x !== undefined) {
+                label += context.parsed.x.toFixed(1) + '%';
+              } else {
+                label += '不可用';
+              }
+              return label;
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          ...chartOptions.scales.x,
+          min: 0,
+          max: 100,
+          ticks: {
+            ...chartOptions.scales.x.ticks,
+            callback: value => value + '%'
+          }
+        },
+        y: {
+          grid: {
+            color: 'rgba(71, 85, 105, 0.3)'
+          },
+          ticks: {
+            color: '#94a3b8',
+            font: { size: 11 },
+            callback: function(value) {
+              const label = this.getLabelForValue(value);
+              return label.length > 18 ? label.substr(0, 18) + '...' : label;
+            }
+          }
+        }
+      }
+    }
+  });
+
+  const gpuLineCtx = document.getElementById('gpuLineChart').getContext('2d');
+  gpuLineChart = new Chart(gpuLineCtx, {
+    type: 'line',
+    data: {
+      labels: [],
+      datasets: []
+    },
+    options: {
+      ...chartOptions,
+      plugins: {
+        ...chartOptions.plugins,
+        legend: {
+          ...chartOptions.plugins.legend,
+          position: 'bottom'
+        },
+        tooltip: {
+          callbacks: {
+            label: function(context) {
+              let label = context.dataset.label || '';
+              if (label) label += ': ';
+              if (context.parsed.y !== null && context.parsed.y !== undefined) {
+                if (gpuCurrentTrendMetric === 'temperature') {
+                  label += context.parsed.y.toFixed(1) + '°C';
+                } else {
+                  label += context.parsed.y.toFixed(1) + '%';
+                }
+              } else {
+                label += '不可用';
+              }
+              return label;
+            }
+          }
+        }
+      },
+      scales: {
+        ...chartOptions.scales,
+        y: {
+          min: 0,
+          grid: {
+            color: 'rgba(71, 85, 105, 0.3)'
+          },
+          ticks: {
+            color: '#94a3b8',
+            font: { size: 10 },
+            callback: function(value) {
+              if (gpuCurrentTrendMetric === 'temperature') {
+                return value + '°C';
+              }
+              return value + '%';
+            }
+          }
+        }
+      }
+    }
+  });
 }
 
 function bindEvents() {
@@ -285,6 +440,26 @@ function bindEvents() {
   document.getElementById('maxFileSize').addEventListener('input', (e) => {
     document.getElementById('maxFileSizeValue').textContent = e.target.value + ' MB';
   });
+
+  document.getElementById('gpuUsageThreshold').addEventListener('input', (e) => {
+    document.getElementById('gpuUsageThresholdValue').textContent = e.target.value + '%';
+  });
+
+  document.getElementById('gpuMemoryThreshold').addEventListener('input', (e) => {
+    document.getElementById('gpuMemoryThresholdValue').textContent = e.target.value + '%';
+  });
+
+  document.getElementById('gpuTemperatureThreshold').addEventListener('input', (e) => {
+    document.getElementById('gpuTemperatureThresholdValue').textContent = e.target.value + '°C';
+  });
+
+  const gpuTrendSelect = document.getElementById('gpuTrendSelect');
+  if (gpuTrendSelect) {
+    gpuTrendSelect.addEventListener('change', (e) => {
+      gpuCurrentTrendMetric = e.target.value;
+      rebuildGPULineChart();
+    });
+  }
 }
 
 function switchTab(tab) {
@@ -303,6 +478,7 @@ function switchTab(tab) {
 ipcRenderer.on('system-data', (event, data) => {
   updateStats(data);
   updateCharts(data);
+  updateGPUData(data);
   currentProcesses = data.topProcesses;
   renderProcesses(currentProcesses);
 });
@@ -360,6 +536,19 @@ ipcRenderer.on('thresholds-data', (event, thresholds) => {
   document.getElementById('memoryThresholdValue').textContent = thresholds.memory + '%';
   document.getElementById('diskThreshold').value = thresholds.disk;
   document.getElementById('diskThresholdValue').textContent = thresholds.disk + '%';
+
+  if (thresholds.gpuUsage !== undefined) {
+    document.getElementById('gpuUsageThreshold').value = thresholds.gpuUsage;
+    document.getElementById('gpuUsageThresholdValue').textContent = thresholds.gpuUsage + '%';
+  }
+  if (thresholds.gpuMemory !== undefined) {
+    document.getElementById('gpuMemoryThreshold').value = thresholds.gpuMemory;
+    document.getElementById('gpuMemoryThresholdValue').textContent = thresholds.gpuMemory + '%';
+  }
+  if (thresholds.gpuTemperature !== undefined) {
+    document.getElementById('gpuTemperatureThreshold').value = thresholds.gpuTemperature;
+    document.getElementById('gpuTemperatureThresholdValue').textContent = thresholds.gpuTemperature + '°C';
+  }
   
   if (thresholds.splitStrategy) {
     document.getElementById('splitStrategy').value = thresholds.splitStrategy;
@@ -456,6 +645,297 @@ function updateCharts(data) {
   
   cpuMemoryChart.update('none');
   networkChart.update('none');
+}
+
+function updateGPUData(data) {
+  if (!data.gpu) {
+    showGPUUnavailable('GPU数据异常');
+    return;
+  }
+
+  const gpu = data.gpu;
+
+  if (!gpu.available || !gpu.gpus || gpu.gpus.length === 0) {
+    showGPUUnavailable(gpu.message || '未检测到GPU');
+    return;
+  }
+
+  hideGPUUnavailable();
+  updateGPUStatus(gpu);
+
+  const time = new Date(data.timestamp);
+  const timeStr = time.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+  gpuHistoryLabels.push(timeStr);
+  if (gpuHistoryLabels.length > gpuMaxHistoryPoints) {
+    gpuHistoryLabels.shift();
+  }
+
+  gpu.gpus.forEach((gpuItem, index) => {
+    const key = `gpu_${gpuItem.id}`;
+    if (!gpuHistoryData[key]) {
+      gpuHistoryData[key] = {
+        name: gpuItem.name,
+        vendor: gpuItem.vendor,
+        coreUsage: [],
+        memoryUsage: [],
+        temperature: []
+      };
+    }
+
+    gpuHistoryData[key].name = gpuItem.name;
+    gpuHistoryData[key].vendor = gpuItem.vendor;
+    gpuHistoryData[key].coreUsage.push(gpuItem.coreUsage);
+    gpuHistoryData[key].memoryUsage.push(gpuItem.memoryUsage);
+    gpuHistoryData[key].temperature.push(gpuItem.temperature);
+
+    if (gpuHistoryData[key].coreUsage.length > gpuMaxHistoryPoints) {
+      gpuHistoryData[key].coreUsage.shift();
+      gpuHistoryData[key].memoryUsage.shift();
+      gpuHistoryData[key].temperature.shift();
+    }
+  });
+
+  Object.keys(gpuHistoryData).forEach(key => {
+    const gpuId = parseInt(key.split('_')[1]);
+    if (!gpu.gpus.find(g => g.id === gpuId)) {
+      delete gpuHistoryData[key];
+    }
+  });
+
+  updateGPUBarChart(gpu.gpus);
+  updateGPULineChart();
+  renderGPUCards(gpu.gpus);
+}
+
+function updateGPUStatus(gpuData) {
+  const statusDot = document.getElementById('gpuStatusDot');
+  const statusText = document.getElementById('gpuStatusText');
+
+  if (!statusDot || !statusText) return;
+
+  let hasWarning = false;
+  let hasCritical = false;
+
+  gpuData.gpus.forEach(gpu => {
+    if (gpu.temperature !== null && gpu.temperature >= 85) hasCritical = true;
+    else if (gpu.temperature !== null && gpu.temperature >= 75) hasWarning = true;
+    if (gpu.coreUsage !== null && gpu.coreUsage >= 95) hasCritical = true;
+    else if (gpu.coreUsage !== null && gpu.coreUsage >= 85) hasWarning = true;
+  });
+
+  statusDot.classList.remove('active', 'warning', 'error');
+  if (hasCritical) {
+    statusDot.classList.add('error');
+    statusText.textContent = '状态异常';
+  } else if (hasWarning) {
+    statusDot.classList.add('warning');
+    statusText.textContent = '状态告警';
+  } else {
+    statusDot.classList.add('active');
+    statusText.textContent = `检测到 ${gpuData.gpus.length} 张 GPU`;
+  }
+}
+
+function showGPUUnavailable(message) {
+  const gpuContent = document.getElementById('gpuContent');
+  const gpuUnavailable = document.getElementById('gpuUnavailable');
+  const gpuUnavailableMsg = document.getElementById('gpuUnavailableMessage');
+  const statusDot = document.getElementById('gpuStatusDot');
+  const statusText = document.getElementById('gpuStatusText');
+
+  if (gpuContent) gpuContent.style.display = 'none';
+  if (gpuUnavailable) gpuUnavailable.style.display = 'flex';
+  if (gpuUnavailableMsg) gpuUnavailableMsg.textContent = message || '';
+
+  if (statusDot) {
+    statusDot.classList.remove('active', 'warning', 'error');
+  }
+  if (statusText) {
+    statusText.textContent = '不可用';
+  }
+}
+
+function hideGPUUnavailable() {
+  const gpuContent = document.getElementById('gpuContent');
+  const gpuUnavailable = document.getElementById('gpuUnavailable');
+
+  if (gpuContent) gpuContent.style.display = 'block';
+  if (gpuUnavailable) gpuUnavailable.style.display = 'none';
+}
+
+function updateGPUBarChart(gpus) {
+  if (!gpuBarChart) return;
+
+  const labels = gpus.map(g => {
+    const vendor = g.vendor && g.vendor !== 'Unknown' ? `[${g.vendor}] ` : '';
+    return vendor + (g.name || `GPU #${g.id}`);
+  });
+
+  const coreColors = gpus.map((_, i) => {
+    const palette = gpuColorPalette[i % gpuColorPalette.length];
+    return palette.bar;
+  });
+  const coreBorders = gpus.map((_, i) => {
+    const palette = gpuColorPalette[i % gpuColorPalette.length];
+    return palette.line;
+  });
+  const memColors = gpus.map((_, i) => {
+    const palette = gpuColorPalette[i % gpuColorPalette.length];
+    return palette.bg;
+  });
+
+  gpuBarChart.data.labels = labels;
+  gpuBarChart.data.datasets[0].data = gpus.map(g => g.coreUsage);
+  gpuBarChart.data.datasets[0].backgroundColor = coreColors;
+  gpuBarChart.data.datasets[0].borderColor = coreBorders;
+  gpuBarChart.data.datasets[1].data = gpus.map(g => g.memoryUsage);
+  gpuBarChart.data.datasets[1].backgroundColor = memColors;
+  gpuBarChart.data.datasets[1].borderColor = coreBorders;
+
+  gpuBarChart.update('none');
+}
+
+function updateGPULineChart() {
+  if (!gpuLineChart) return;
+
+  const gpuKeys = Object.keys(gpuHistoryData);
+  if (gpuKeys.length === 0) {
+    gpuLineChart.data.labels = gpuHistoryLabels;
+    gpuLineChart.data.datasets = [];
+    gpuLineChart.update('none');
+    return;
+  }
+
+  gpuLineChart.data.labels = gpuHistoryLabels;
+  gpuLineChart.data.datasets = gpuKeys.map((key, i) => {
+    const palette = gpuColorPalette[i % gpuColorPalette.length];
+    const gpuData = gpuHistoryData[key];
+    const metricData = gpuData[gpuCurrentTrendMetric] || [];
+    const vendor = gpuData.vendor && gpuData.vendor !== 'Unknown' ? `[${gpuData.vendor}] ` : '';
+
+    return {
+      label: vendor + gpuData.name,
+      data: metricData,
+      borderColor: palette.line,
+      backgroundColor: palette.bg,
+      borderWidth: 2,
+      fill: true,
+      tension: 0.4,
+      pointRadius: 0,
+      pointHoverRadius: 4,
+      spanGaps: true
+    };
+  });
+
+  const yScale = gpuLineChart.options.scales.y;
+  if (gpuCurrentTrendMetric === 'temperature') {
+    yScale.max = 110;
+    yScale.ticks.callback = (value) => value + '°C';
+  } else {
+    yScale.max = 100;
+    yScale.ticks.callback = (value) => value + '%';
+  }
+
+  gpuLineChart.update('none');
+}
+
+function rebuildGPULineChart() {
+  updateGPULineChart();
+}
+
+function renderGPUCards(gpus) {
+  const container = document.getElementById('gpuCardsRow');
+  if (!container) return;
+
+  container.innerHTML = gpus.map((gpu, index) => {
+    const palette = gpuColorPalette[index % gpuColorPalette.length];
+    const vendorClass = (gpu.vendor || '').toLowerCase();
+
+    const coreUsage = gpu.coreUsage;
+    const memUsage = gpu.memoryUsage || (gpu.memoryTotal > 0 && gpu.memoryUsed !== null ? parseFloat(((gpu.memoryUsed / gpu.memoryTotal) * 100).toFixed(1)) : null);
+    const temp = gpu.temperature;
+    const fanSpeed = gpu.fanSpeed;
+
+    const coreClass = coreUsage !== null ? (coreUsage >= 90 ? 'critical' : (coreUsage >= 70 ? 'high' : '')) : '';
+    const memClass = memUsage !== null ? (memUsage >= 90 ? 'critical' : (memUsage >= 70 ? 'high' : '')) : '';
+    const tempClass = temp !== null ? (temp >= 85 ? 'critical' : (temp >= 70 ? 'high' : '')) : '';
+
+    const vendorIcon = getVendorIcon(gpu.vendor);
+
+    const memDisplay = gpu.memoryTotal > 0 ? `${formatBytes(gpu.memoryUsed !== null ? gpu.memoryUsed : 0)} / ${formatBytes(gpu.memoryTotal)}` : '—';
+
+    const details = [];
+    if (gpu.driverVersion) details.push(`驱动: ${escapeHtml(gpu.driverVersion)}`);
+    if (gpu.pciBus) details.push(`PCI: ${escapeHtml(gpu.pciBus)}`);
+    if (gpu.clockCore !== null) details.push(`核心: ${gpu.clockCore} MHz`);
+    if (gpu.powerDraw !== null) details.push(`功耗: ${gpu.powerDraw.toFixed(1)} W`);
+
+    const detailHtml = details.length > 0 ? `<span>${details.join(' • ')}</span>` : '';
+
+    return `
+      <div class="gpu-detail-card ${vendorClass}">
+        <div class="gpu-detail-header">
+          <div class="gpu-vendor-icon">${vendorIcon}</div>
+          <div class="gpu-detail-info">
+            <div class="gpu-detail-name">${escapeHtml(gpu.name || `GPU #${gpu.id}`)}</div>
+            <div class="gpu-detail-sub">
+              <span>${escapeHtml(gpu.vendor || 'Unknown Vendor')}</span>
+              ${detailHtml}
+            </div>
+          </div>
+        </div>
+        <div class="gpu-metrics-grid">
+          <div class="gpu-metric gpu-core-bar">
+            <div class="gpu-metric-label">核心使用率</div>
+            <div class="gpu-metric-value ${coreClass}">
+              ${coreUsage !== null ? coreUsage.toFixed(1) + '<span class="gpu-metric-unit">%</span>' : '—'}
+            </div>
+            <div class="gpu-metric-bar">
+              <div class="gpu-metric-bar-fill" style="width: ${coreUsage !== null ? coreUsage : 0}%"></div>
+            </div>
+          </div>
+          <div class="gpu-metric gpu-mem-bar">
+            <div class="gpu-metric-label">显存</div>
+            <div class="gpu-metric-value ${memClass}">
+              ${memUsage !== null ? memUsage.toFixed(1) + '<span class="gpu-metric-unit">%</span>' : '—'}
+            </div>
+            <div class="gpu-metric-bar">
+              <div class="gpu-metric-bar-fill" style="width: ${memUsage !== null ? memUsage : 0}%"></div>
+            </div>
+            <div style="font-size: 10px; color: var(--text-secondary); margin-top: 4px;">${memDisplay}</div>
+          </div>
+          <div class="gpu-metric gpu-temp-bar">
+            <div class="gpu-metric-label">温度</div>
+            <div class="gpu-metric-value ${tempClass}">
+              ${temp !== null ? temp.toFixed(1) + '<span class="gpu-metric-unit">°C</span>' : '—'}
+            </div>
+            <div class="gpu-metric-bar">
+              <div class="gpu-metric-bar-fill" style="width: ${temp !== null ? Math.min(100, (temp / 110) * 100) : 0}%"></div>
+            </div>
+          </div>
+          <div class="gpu-metric gpu-fan-bar">
+            <div class="gpu-metric-label">风扇转速</div>
+            <div class="gpu-metric-value">
+              ${fanSpeed !== null ? fanSpeed.toFixed(0) + '<span class="gpu-metric-unit">%</span>' : '—'}
+            </div>
+            <div class="gpu-metric-bar">
+              <div class="gpu-metric-bar-fill" style="width: ${fanSpeed !== null ? fanSpeed : 0}%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function getVendorIcon(vendor) {
+  const v = (vendor || '').toLowerCase();
+  if (v.includes('nvidia')) return '🟢';
+  if (v.includes('amd')) return '🔴';
+  if (v.includes('intel')) return '🔵';
+  if (v.includes('apple')) return '⚪';
+  return '🎮';
 }
 
 function renderProcesses(processes) {
@@ -732,6 +1212,9 @@ function saveSettings() {
     cpu: parseInt(document.getElementById('cpuThreshold').value),
     memory: parseInt(document.getElementById('memoryThreshold').value),
     disk: parseInt(document.getElementById('diskThreshold').value),
+    gpuUsage: parseInt(document.getElementById('gpuUsageThreshold').value),
+    gpuMemory: parseInt(document.getElementById('gpuMemoryThreshold').value),
+    gpuTemperature: parseInt(document.getElementById('gpuTemperatureThreshold').value),
     splitStrategy: document.getElementById('splitStrategy').value,
     maxFileSize: parseInt(document.getElementById('maxFileSize').value) * 1024 * 1024
   };
